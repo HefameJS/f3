@@ -540,6 +540,11 @@ class ConfiguracionMicroservicios {
 			activa: Boolean(config.albaranes.activa),
 			endpoint: config.albaranes.endpoint
 		};
+
+		this.pedidos = {
+      activa: Boolean(config.pedidos.activa),
+      endpoint: config.pedidos.endpoint
+    };
 	}
 
 	static async cargar(C) {

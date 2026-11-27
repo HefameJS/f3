@@ -10,6 +10,7 @@ const iMongo = require('interfaces/imongo/iMongo');
 const iEventos = require('interfaces/eventos/iEventos');
 const iTokens = require('global/tokens');
 const iFlags = require('interfaces/iflags/iFlags');
+const iMicros = require('interfaces/iMicros');
 
 // Modelos
 const ErrorFedicom = require('modelos/ErrorFedicom');
@@ -19,6 +20,46 @@ const { default: axios } = require('axios');
 const CRC = require('modelos/CRC');
 
 
+const _usaMicro = (txId, username) => {
+
+  let usuarioSaneado = parseInt(username.replace(/\D+/g, ''), 10);
+  L.xi(txId, ['Determinando si se reenvía el pedido a microservicios para el cliente', username, usuarioSaneado]);
+
+  if (!usuarioSaneado) {
+    L.xi(txId, ['Usuario especial. NO Usará micro']);
+    return false;
+  }
+
+	let activadoPorDefecto = C.microservicios.pedidos.activa;
+	let esPiloto = C.microservicios.pilotos.includes(username);
+
+	if (activadoPorDefecto) {
+	  L.xi(txId, ['Uso de micro no está activo de forma global. Usará micro']);
+		return true;
+	}
+
+	if (esPiloto) {
+	L.xi(txId, ['El cliente está en lista de pilotos. Usará micro']);
+  	return true;
+  }
+
+  L.xd(txId, ['DEBUG', (usuarioSaneado % 100), C.microservicios.terminacionBlue, (usuarioSaneado % 100) <= C.microservicios.terminacionBlue]);
+	let esGreenBlue = (usuarioSaneado % 100) <= C.microservicios.terminacionBlue;
+	if (!esGreenBlue) {
+		L.xi(txId, ['El cliente no cumple la condición Green-Blue. NO usará micro']);
+		return false;
+	}
+
+	let esExcluido = C.microservicios.exclusiones.includes(username);
+	if (esExcluido) {
+		L.xw(txId, ['Cumple la condicion Green-Blue, pero está explícitamente excluido. NO usará micro']);
+		return false;
+	}
+
+	L.xw(txId, ['Cumple la condicion Green-Blue. Usará micro']);
+	return true;
+
+}
 
 // POST /pedido
 exports.crearPedido = async function (req, res) {
@@ -30,6 +71,12 @@ exports.crearPedido = async function (req, res) {
 	let estadoToken = iTokens.verificaPermisos(req, res, { admitirSimulaciones: true, simulacionRequiereSolicitudAutenticacion: true });
 	if (!estadoToken.ok) {
 		iEventos.pedidos.errorPedido(req, res, estadoToken.respuesta, estadoToken.motivo);
+		return;
+	}
+
+  let username = req.token.sub;
+	if (_usaMicro(txId, username)) {
+		iMicros.pedido(req, res);
 		return;
 	}
 

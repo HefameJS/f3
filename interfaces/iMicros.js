@@ -108,8 +108,6 @@ const albaran = async function (req, res) {
 
 }
 
-
-
 const albaranes = async function (req, res) {
 
 	let txId = req.txId;
@@ -158,9 +156,62 @@ const albaranes = async function (req, res) {
 
 }
 
+const pedido = async function (req, res) {
+
+	let txId = req.txId;
+
+	L.xi(txId, ['Envío de pedido a la infraestructura de microservicios'])
+	const authHeader = req.headers['authorization'];
+	const url = C.microservicios.pedidos.endpoint;
+
+	try {
+		let respuesta = await axios({
+			url,
+			method: "POST",
+			headers: {
+				Accept: "application/json",
+				'Content-Type': "application/json",
+				Authorization: authHeader
+			},
+			data: req.body,
+			responseType: "stream",
+			responseEncoding: 'latin1'
+		});
+
+		res.status(respuesta.status);
+
+		Object.entries(respuesta.headers).forEach(([key, value]) => {
+			if (value !== undefined) {
+				res.setHeader(key, value);
+			}
+		});
+
+		respuesta.data.pipe(res);
+
+	} catch (error) {
+
+    // If the microservice returned an HTTP error, forward its status, headers and response body.
+		if (error.response) {
+			res.status(error.response.status)
+			res.setHeader("Content-Type", error.response.headers['content-type']);
+			if (error.response.headers['content-disposition'])
+				res.setHeader("Content-Disposition", error.response.headers['content-disposition']);
+			error.response.data.pipe(res);
+			return;
+		}
+
+    // Network error, timeout or other communication failure
+		let errorFedicom = tratarError(txId, error, "pedidos", "PED-ERR-999", "Error al crear el pedido", 503);
+		errorFedicom.enviarRespuestaDeError(res);
+	}
+
+}
+
+
 module.exports = {
 	autenticar,
 	albaran,
-	albaranes
+	albaranes,
+	pedido
 }
 
