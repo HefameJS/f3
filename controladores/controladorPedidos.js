@@ -39,7 +39,7 @@ const _usaMicro = (txId, username) => {
 	}
 
 	if (esPiloto) {
-	L.xi(txId, ['El cliente está en lista de pilotos. Usará micro']);
+	  L.xi(txId, ['El cliente está en lista de pilotos. Usará micro']);
   	return true;
   }
 
